@@ -21,10 +21,10 @@ jobs:
       - name: Validate archive and publish latest release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: '0.2.3'
+          VERSION: '0.2.4'
         run: |
           set -euo pipefail
-          echo "0eb73e2fe2c57c1ca0298395b72b845067d4f14535aa046b481011c765deea5c  dist/cons3.zip" | sha256sum --check
+          echo "2de424e6be2fa181cbd609fc59202cb0941807109a376ffa2355e5aab4e65300  dist/cons3.zip" | sha256sum --check
           unzip -tq dist/cons3.zip
           for file in cons3.dll nethost.dll Conquerors.Managed.dll Conquerors.Managed.runtimeconfig.json Conquerors.Managed.deps.json; do
             unzip -Z1 dist/cons3.zip | grep -Fx "Plugins/cons3/$file"
@@ -37,7 +37,7 @@ jobs:
             --title "Conquerors $VERSION for POEFixer (Windows x64)" \
             --notes "Установка через Plugins → Plugin Manager → Add from GitHub — https://github.com/xeperr/cons3
 
-          Добавлена проверка координат Positioned и ручная разметка клеток через Mark cells manually (F7). После обновления полностью перезапустите POEFixer и убедитесь, что в настройках указано Managed 0.2.3. Сверьте номера клеток перед расстановкой.
+          После обновления полностью перезапустите POEFixer и проверьте Managed 0.2.4. При сбое координат на Battlefield появятся номера карточек и подсветка для F7. Если видите T to scan, закройте настройки и нажмите T для поиска восьми золотых контуров на поле 2×4. Один кадр обрабатывается локально без сохранения. После Check numbers сверьте номера и снова нажмите T для расстановки. При рабочем маркере клавиша сразу запускает расстановку. Esc останавливает её. Используйте свою назначенную клавишу вместо T.
 
           Нужны .NET 10 Desktop Runtime x64 и Visual C++ v143 x64. При переходе со старой ручной установки отключите Plugins/Conquerors.
 

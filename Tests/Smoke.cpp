@@ -140,7 +140,7 @@ int wmain(int argc,wchar_t** argv) {
     auto bind=(decltype(&::PluginSDK_BindImGui))GetProcAddress(dll,"PluginSDK_BindImGui");
     check(info && create && destroy && attach && bind,"exports");
     check(info()->sdk_version==PLUGIN_SDK_VERSION && info()->imgui_version_num==IMGUI_VERSION_NUM &&
-        std::string(info()->id)=="cons3" && std::string(info()->version)=="0.2.3","metadata");
+        std::string(info()->id)=="cons3" && std::string(info()->version)=="0.2.4","metadata");
     HostAbi host{};
     host.version=PLUGIN_SDK_VERSION;host.size_bytes=sizeof(host);
     host.ui.get_game_ui_root=[]()->uintptr_t{return 0x10000;};

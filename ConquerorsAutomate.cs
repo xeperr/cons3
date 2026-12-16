@@ -39,12 +39,14 @@ public partial class Conquerors
 
     private void UpdateAutomation()
     {
-        if (Settings.AutomateHotkey.PressedOnce())
+        if (Settings.AutomateHotkey.PressedOnce() && !gridInput)
         {
             if (_automation != null)
                 Stop("hotkey");
-            else if (Reader.Manual.Active && (!Reader.Manual.Ready || Settings.AutomateHotkey.Value==Keys.F7))
-                LogMessage($"{Name}: complete the grid and use a placement key other than F7");
+            else if (Reader.Manual.Available && Settings.AutomateHotkey.Value is Keys.F7 or Keys.Back)
+                Reader.Manual.Notify("Choose a placement key other than F7 or Backspace");
+            else if (Reader.Manual.Active && !Reader.Manual.Ready)
+                Reader.Manual.FindCells();
             else if (_state != null)
                 _automation = RunAutomation(AutomateField);
             else if (_preplan?.Slots != null)
@@ -76,6 +78,7 @@ public partial class Conquerors
         Input.KeyUp(Keys.ControlKey);
         _frames.Reset();
         _automation = null;
+        Reader.Manual.Notify($"Stopped: {_abort}");
         LogMessage($"{Name}: stopped, {_abort}");
     }
 
@@ -96,6 +99,7 @@ public partial class Conquerors
             Stop($"{e.GetType().Name}: {e.Message}");
         }
 
+        Reader.Manual.Notify(done?"Placement complete":$"Stopped: {_abort}");
         LogMessage($"{Name}: {(done ? "done" : $"stopped, {_abort}")}");
         return done;
     }

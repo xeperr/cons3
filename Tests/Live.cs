@@ -371,8 +371,10 @@ public partial class Conquerors
             Reject(reader,"no coordinates from SDK");
             var manual=reader.Manual;
             Check(manual.Available && !manual.Active,"validated board offers calibration");
-            manual.Start();
-            reader.Capture();
+            for(int i=0;i<3;i++){plugin.retryAt=0; plugin.Event(1);}
+            Check(manual.Active && !manual.Ready && plugin.retryAt==0,"missing marker activates guided setup");
+            plugin.Event(1);
+            Check(plugin._state!=null && !markers && manual.Status.Contains("not found"),"solve after fallback without scanning again");
             var manualField=reader.ServerData.ConquerorsBattle;
             Check(!markers && reader.Camera==null && plugin.TryReadState(manualField,reader.ServerData.Conquerors,out _),
                 "read formation without camera or marker");
@@ -396,6 +398,20 @@ public partial class Conquerors
             manual.Start();
             reader.Reset();
             Check(!manual.Active && !manual.Available,"manual data cleared on area change");
+            manual.Bind(rules,setup,4,new(30,60),new(1920,1080));
+            Check(manual.Unavailable("PlacementMarkerPlayer invalid coordinates"),"invalid position selects fallback immediately");
+            var centers=Enumerable.Range(0,8).Select(i=>OutlineGrid.Estimate(new(1920,1080),4,i)).ToArray();
+            Check(!manual.Get(new(1,1),out _),"estimated guide cannot be clicked");
+            Check(!manual.Apply(centers[..7],buttonRect,null,null),"incomplete detection");
+            var last=centers[7];
+            var overlap=new RectangleF(last.X-5,last.Y-5,10,10);
+            Check(!manual.Apply(centers,buttonRect,overlap,null) && !manual.Ready,"reject obscured grid atomically");
+            Check(manual.Apply(centers,buttonRect,null,null) && manual.Get(new(1,3),out var front) && front==last,
+                "all eight detected points in rear and front order");
+            manual.Start();
+            Check(!manual.Get(new(1,3),out _) && manual.Add(centers[0],buttonRect,null,null)
+                && !manual.Apply(centers,buttonRect,null,null),"restart discards old points and protects partial manual input");
+            reader.Reset();
             markerResult=2;
             Put(Row(15)+24,999);Reject(reader,"DAT key mismatch");
         }

@@ -21,6 +21,8 @@ public partial class Conquerors
     private double lastMs,peakMs;
     private string peakPhase="idle";
     private int timeouts;
+    private readonly Hotkey markCell=new(){Value=System.Windows.Forms.Keys.F7};
+    private bool gridInput;
 
     private void ClearPerformance()
     {
@@ -32,6 +34,15 @@ public partial class Conquerors
 
     private unsafe void DrawFrame()
     {
+        var grid=Reader.Manual;
+        bool record=markCell.PressedOnce() && grid.Available && _automation==null;
+        gridInput=record;
+        if(record && (!grid.Active || grid.Ready))
+        {
+            grid.Start();
+            retryAt=0;
+            record=false;
+        }
         if(Environment.TickCount64<retryAt)
         {
             diagnostics.Frame(Reader.Status);
@@ -42,18 +53,23 @@ public partial class Conquerors
         try
         {
             Reader.Capture();
+            grid.Recovered();
             Host.CheckTime();
             Reader.Measure("tick");
-            if(Reader.Manual.Active && _automation==null)
+            if(grid.Active && _automation==null)
             {
-                if(Host.Foreground && Input.GetKeyState(System.Windows.Forms.Keys.Back)) Reader.Manual.Start();
-                Reader.Manual.Poll(Ui.ConquerorsBattleWindow);
+                if(Input.GetKeyState(System.Windows.Forms.Keys.Back) && Host.Foreground)
+                {
+                    grid.Start();
+                    gridInput=true;
+                }
+                else gridInput|=grid.Poll(Ui.ConquerorsBattleWindow,record);
             }
             Tick();
             Host.CheckTime();
             Reader.Measure("render");
             Render();
-            Reader.Manual.Draw(Graphics);
+            grid.Draw(Graphics,_state==null?null:_solution,_state?.Blocked,Settings.AutomateHotkey.Value,_automation!=null);
             Host.CheckTime();
             Reader.Measure("diagnostics");
             diagnostics.Frame(Reader.Status+(_preplan?.Split is {} split?$" | split {split.Value}/{split.Max}":""));
@@ -62,13 +78,15 @@ public partial class Conquerors
         {
             Host.Deadline=0;
             bool markerRetry=Reader.Phase=="markers";
+            bool fallback=(markerRetry || Reader.Phase=="camera") && e is InvalidDataException
+                && grid.Unavailable(e.Message);
             Reader.Measure("error handling");
             _state=null;
             _preplan=null;
             ReleaseAutomation("data unavailable");
             if(e is TimeoutException) timeouts++;
             // No state or input is replayed during a retry interval.
-            retryAt=Environment.TickCount64+(markerRetry?750:e is TimeoutException?250:100);
+            retryAt=fallback?0:Environment.TickCount64+(markerRetry?750:e is TimeoutException?250:100);
             Fail(e.Message);
             diagnostics.Frame(Reader.Status);
         }
@@ -132,9 +150,9 @@ public partial class Conquerors
                 DrawFrame();
                 break;
             case 2:
-                Host.Invoke(28,203);
+                Host.Invoke(28,204);
                 Host.Invoke(45,text:Reader.Status);
-                Host.Invoke(45,text:$"Managed 0.2.3 | Overlay {lastMs:F1} ms | peak {peakMs:F1} ms ({peakPhase}) | timeouts {timeouts}");
+                Host.Invoke(45,text:$"Managed 0.2.4 | Overlay {lastMs:F1} ms | peak {peakMs:F1} ms ({peakPhase}) | timeouts {timeouts}");
                 if(Settings.Enable && Reader.Manual.Available && _automation==null)
                 {
                     if(Host.Invoke(44,text:"Mark cells manually (F7)")==1)

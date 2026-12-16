@@ -176,6 +176,7 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
                 field=ReadField(battle);
                 Measure("camera");
                 if(!Manual.Active) Camera=ReadCamera();
+                Measure("placement cards");
             }
             if(field!=null && visibleArmy!=null)
             {

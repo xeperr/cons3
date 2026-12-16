@@ -176,7 +176,7 @@ public partial class Conquerors
             {
                 DrawField(state, solution);
                 DrawBadges(state, solution);
-                if (Settings.ShowBreakdown)
+                if (Settings.ShowBreakdown && !Reader.Manual.Active)
                     DrawBreakdown(solution);
             }
 

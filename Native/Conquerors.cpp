@@ -91,7 +91,7 @@ static int64_t call(const Context* c,int op,int64_t a,int64_t b,float* f,const c
             markers.resolveRender(c->Components);
             return markers.copy(f,b,c->Overlay.HasEntityScanFlags());}
         case 27: Deployment::Subscribe(c->Overlay,a!=0); return 1;
-        case 28: currentManaged=a==203; return 203;
+        case 28: currentManaged=a==204; return 204;
         case 23: {auto children=c->Ui.GetChildren(a);
             if(children.size()>(size_t)b) return -1;
             if(!children.empty()) memcpy(f,children.data(),children.size()*sizeof(uintptr_t));
@@ -152,7 +152,7 @@ extern "C" PLUGIN_API void DestroyPlugin(Plugin* p) {delete p;}
 POEFIXER_PLUGIN_INFO(
     "cons3",
     "Conquerors",
-    "0.2.3",
+    "0.2.4",
     "syrairc (original)",
     "Army selection and battlefield placement. Experimental PoE 2 1.0 data adapter.")
 
