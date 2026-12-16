@@ -367,6 +367,36 @@ public partial class Conquerors
             Check(scans==before && plugin._state!=null && !markers,"no rescan for 120 stable frames");
             Console.WriteLine($"120 stable frames: {requests-after} SDK calls, {scans-before} entity scans (synthetic host)");
             reader.Reset();Check(!markers,"release marker subscription");
+            markerResult=0;
+            Reject(reader,"no coordinates from SDK");
+            var manual=reader.Manual;
+            Check(manual.Available && !manual.Active,"validated board offers calibration");
+            manual.Start();
+            reader.Capture();
+            var manualField=reader.ServerData.ConquerorsBattle;
+            Check(!markers && reader.Camera==null && plugin.TryReadState(manualField,reader.ServerData.Conquerors,out _),
+                "read formation without camera or marker");
+            Check(!manual.Ready && !plugin.ZonePoints(new(0,0),manualField).Any(),"no clicks before calibration");
+            var buttonRect=new RectangleF(40,40,80,80);
+            Check(!manual.Add(new(60,80),buttonRect,null,null) && !manual.Add(new(-1,500),buttonRect,null,null),
+                "reject battle button and outside points");
+            for(int row=0;row<2;row++)
+            for(int lane=0;lane<manualField.Lanes;lane++)
+            {
+                var point=new Vector2(350+230*lane+110*row,400+160*lane-80*row);
+                Check(manual.Add(point,buttonRect,null,null),"record center");
+                Check(!manual.Add(point,buttonRect,null,null),"reject repeat");
+                if(row==0 && lane==0) Check(!manual.Add(new(200,350),buttonRect,null,null),"reject reversed lanes");
+            }
+            reader.Capture();
+            Check(manual.Ready && plugin.ZonePoints(new(1,2),manualField).Single()==new Vector2(920,640),
+                "manual front lane point retained");
+            manual.Bind(rules,setup,manualField.Lanes,manualField.CellSize,new Vector2(1280,720));
+            Check(!manual.Active && !manual.Ready && !manual.Get(new(1,2),out _),"invalidate on resize");
+            manual.Start();
+            reader.Reset();
+            Check(!manual.Active && !manual.Available,"manual data cleared on area change");
+            markerResult=2;
             Put(Row(15)+24,999);Reject(reader,"DAT key mismatch");
         }
     }

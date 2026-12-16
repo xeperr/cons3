@@ -43,6 +43,8 @@ public partial class Conquerors
         {
             if (_automation != null)
                 Stop("hotkey");
+            else if (Reader.Manual.Active && (!Reader.Manual.Ready || Settings.AutomateHotkey.Value==Keys.F7))
+                LogMessage($"{Name}: complete the grid and use a placement key other than F7");
             else if (_state != null)
                 _automation = RunAutomation(AutomateField);
             else if (_preplan?.Slots != null)
@@ -364,9 +366,13 @@ public partial class Conquerors
 
     private async Task<bool> AutomateField()
     {
-        _screenOpen = () => SetupWindow() != null;
         if (_state is not { } state || _solution is not { } solution)
             return Stop("still calculating");
+        bool manual=Reader.Manual.Active;
+        _screenOpen = () => SetupWindow()!=null && LiveBattle?.Address==state.Battle.Address &&
+            (manual ? Reader.Manual.Ready : !Reader.Manual.Active && Reader.Camera!=null);
+        if(manual && (!Reader.Manual.Ready || solution.Items.Any(item=>!ZonePoints(item.Zone,state.Battle).Any())))
+            return Stop("check manual cell positions");
 
         foreach (var item in solution.Items.OrderBy(x => x.Squad.Slot).ToArray())
         {
@@ -431,8 +437,18 @@ public partial class Conquerors
 
     private IEnumerable<Vector2> ZonePoints(Zone zone, ConquerorsBattle battle)
     {
-        if (SetupWindow() is not { } window || Reader.Camera is not { } camera)
+        if (SetupWindow() is not { } window)
             yield break;
+
+        if (Reader.Manual.Active)
+        {
+            if (Reader.Manual.Get(zone,out var target) && !window.StartBattleButton.GetClientRectCache.Contains(target)
+                && window.Army?.GetClientRectCache.Contains(target)!=true
+                && Catapult()?.Parent.GetClientRectCache.Contains(target)!=true)
+                yield return target;
+            yield break;
+        }
+        if(Reader.Camera is not { } camera) yield break;
 
         var centre = battle.CellCenter(false, zone.Row, zone.Col);
         var cell = battle.CellSize;

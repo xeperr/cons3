@@ -51,7 +51,7 @@ public sealed record ConquerorsBattle(long Address,int Columns,int Lanes,(int X,
     Vector2 CellSize, Vector2[,,] CellCenters, IReadOnlyList<ConquerorsPlacement> PlayerPlacements,
     IReadOnlyList<ConquerorsPlacement> EnemyPlacements)
 {
-    public Vector2 CellCenter(bool enemy,int column,int lane)=>CellCenters[enemy?1:0,column,lane];
+    public Vector2 CellCenter(bool enemy,int column,int lane)=>CellCenters==null?new(float.NaN):CellCenters[enemy?1:0,column,lane];
 }
 internal delegate Vector2 ProjectPoint(Vector3 world);
 internal sealed record ConquerorsBattleCamera(ProjectPoint Project);

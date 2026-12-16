@@ -66,6 +66,63 @@ static void checkMarkers() {
     e.GridPositionX=320;
     scan.visit(e);
     check(scan.copy(result,10,true)==-2,"ambiguous position rejected");
+    Deployment::Markers world;
+    world.gridPerWorld=23.f/250.f;
+    e.GridPositionX=e.GridPositionY=0;
+    e.WorldX=2500; e.WorldY=5000;
+    float details[17]{};
+    world.visit(e);
+    check(world.copy(details,17,true)==1 && details[16]==2 &&
+        std::abs(details[0]-230)<.01f && std::abs(details[1]-460)<.01f,"world fallback");
+    host.components.read_render=[](uintptr_t addr,RenderAbi* r)->int32_t {
+        r->valid=1; r->address=addr; r->owner_address=77; r->world_x=5000; r->world_y=7500;
+        return 1;
+    };
+    ComponentsService components;
+    components.Init(&host.components,&host);
+    e.WorldX=e.WorldY=0;
+    e.Components.Render=88;
+    for(auto id : {76,77}) {
+        Deployment::Markers render;
+        render.gridPerWorld=23.f/250.f;
+        e.Address=id;
+        render.visit(e);
+        render.resolveRender(components);
+        int count=render.copy(details,17,true);
+        if(id==76) check(count==0,"reject unrelated render");
+        else check(count==1 && details[16]==3 && std::abs(details[1]-690)<.01f,"render fallback");
+    }
+    static int variant=0;
+    host.components.read_positioned=[](uintptr_t addr,PositionedAbi* p)->int32_t {
+        p->address=addr;p->owner_address=77;p->valid=1;return 1;
+    };
+    host.memory.read=[](uintptr_t addr,void* out,size_t n)->int32_t {
+        if(n!=8) return 0;
+        if(addr==0x10444) {
+            int32_t grid[2]{230,460};
+            float fractional[2]{230.f,460.f};
+            if(variant==1) memcpy(out,fractional,n); else memcpy(out,grid,n);
+            return 1;
+        }
+        if(addr!=0x10490 || variant==4) return 0;
+        float world[2]{2500,variant==2?5400.f:5000.f};
+        memcpy(out,world,n);return 1;
+    };
+    MemoryService memory;
+    memory.Init(&host.memory,&host);
+    e.Components.Render=0;
+    e.Components.Positioned=0x10000;
+    for(variant=0;variant<5;variant++) {
+        e.Address=variant==3?76:77;
+        Deployment::Markers marker;
+        marker.gridPerWorld=1.f/10.8696f;
+        marker.visit(e);
+        marker.resolvePositioned(components,memory);
+        float values[18]{};
+        int count=marker.copy(values,18,true);
+        if(variant<2) check(count==1 && values[16]==4 && values[0]==230 && values[1]==460,"Positioned only");
+        else check(count==0,"reject mismatched or unavailable component data");
+    }
     Deployment::Subscribe(overlay,false);
     check(!legacy && !flags,"release scan");
     std::cout<<"PASS: native marker selection / SDK scan flags\n";
@@ -83,7 +140,7 @@ int wmain(int argc,wchar_t** argv) {
     auto bind=(decltype(&::PluginSDK_BindImGui))GetProcAddress(dll,"PluginSDK_BindImGui");
     check(info && create && destroy && attach && bind,"exports");
     check(info()->sdk_version==PLUGIN_SDK_VERSION && info()->imgui_version_num==IMGUI_VERSION_NUM &&
-        std::string(info()->id)=="cons3" && std::string(info()->version)=="0.2.2","metadata");
+        std::string(info()->id)=="cons3" && std::string(info()->version)=="0.2.3","metadata");
     HostAbi host{};
     host.version=PLUGIN_SDK_VERSION;host.size_bytes=sizeof(host);
     host.ui.get_game_ui_root=[]()->uintptr_t{return 0x10000;};

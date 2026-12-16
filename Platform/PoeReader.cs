@@ -48,6 +48,7 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
 
     internal void Reset()
     {
+        Manual.Clear();
         Markers(false);
         data=new();
         root=ig=server=world=selector=setup=button=nextSearch=nextRoot=0;
@@ -72,6 +73,7 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
         if(!Pointer(current)) throw new InvalidDataException("Game UI root unavailable");
         if(root!=current)
         {
+            Manual.Clear();
             root=current;
             ig=server=world=selector=setup=button=nextSearch=nextRoot=0;
             attackPanel=attackButton=retryButton=0;
@@ -143,8 +145,8 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
             bool preparing=FindSetup(battle);
             bool onMap=!preparing && Visible(world);
             bool editing=!preparing && Visible(selector);
-            if(!preparing) marker=null;
-            Markers(preparing && battle!=0 && (marker==null || markerBattle!=battle));
+            if(!preparing || battle==0) {marker=null; Manual.Clear();}
+            Markers(preparing && battle!=0 && !Manual.Active && (marker==null || markerBattle!=battle));
             if(!preparing && !onMap && !editing)
             {
                 Ui=new(this,root){WorldMap=null,ConquerorsArmyWindow=null,ConquerorsBattleWindow=null};
@@ -173,7 +175,7 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
                 Measure("field");
                 field=ReadField(battle);
                 Measure("camera");
-                Camera=ReadCamera();
+                if(!Manual.Active) Camera=ReadCamera();
             }
             if(field!=null && visibleArmy!=null)
             {
@@ -191,7 +193,8 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
             ServerData=new(army,field);
             Status=$"{armySource} | army {army.Army.Count(x=>x!=null)}/8 | reserve {army.Reserves.Count} | live DAT {data.LiveCount}"+
                 (field==null ? $" | enemy cards {worldMap?.Conquerors?.AttackMissionWindow?.EnemyTroops?.Count(x=>x is {IsEmpty:false})??0}" :
-                $" | {field.Columns}x{field.Lanes} | enemy {field.EnemyPlacements.Count} | placed {field.PlayerPlacements.Count} | battle camera | {markerStatus}"+
+                $" | {field.Columns}x{field.Lanes} | enemy {field.EnemyPlacements.Count} | placed {field.PlayerPlacements.Count} | "+
+                (Manual.Active?Manual.Status:$"battle camera | {markerStatus}")+
                 (namedBattle?" | BattleRules ID verified":" | BattleRules ID unavailable"));
         }
         catch(Exception ex)

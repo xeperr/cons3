@@ -21,10 +21,10 @@ jobs:
       - name: Validate archive and publish latest release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: '0.2.2'
+          VERSION: '0.2.3'
         run: |
           set -euo pipefail
-          echo "94520c211c2fdcc23c790db7ebcee62da3fc37aa80f2e978f8466bda397b383b  dist/cons3.zip" | sha256sum --check
+          echo "0eb73e2fe2c57c1ca0298395b72b845067d4f14535aa046b481011c765deea5c  dist/cons3.zip" | sha256sum --check
           unzip -tq dist/cons3.zip
           for file in cons3.dll nethost.dll Conquerors.Managed.dll Conquerors.Managed.runtimeconfig.json Conquerors.Managed.deps.json; do
             unzip -Z1 dist/cons3.zip | grep -Fx "Plugins/cons3/$file"
@@ -37,7 +37,7 @@ jobs:
             --title "Conquerors $VERSION for POEFixer (Windows x64)" \
             --notes "Установка через Plugins → Plugin Manager → Add from GitHub — https://github.com/xeperr/cons3
 
-          Снижена нагрузка DrawUI при поиске маркера поля боя. Добавлены ограничения времени и показатели Overlay, peak, timeouts. Если watchdog отключил плагин, перезапустите POEFixer после обновления и снова включите Enabled. Проверьте сетку перед нажатием горячей клавиши.
+          Добавлена проверка координат Positioned и ручная разметка клеток через Mark cells manually (F7). После обновления полностью перезапустите POEFixer и убедитесь, что в настройках указано Managed 0.2.3. Сверьте номера клеток перед расстановкой.
 
           Нужны .NET 10 Desktop Runtime x64 и Visual C++ v143 x64. При переходе со старой ручной установки отключите Plugins/Conquerors.
 

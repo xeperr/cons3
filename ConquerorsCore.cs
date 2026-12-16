@@ -234,7 +234,7 @@ public partial class Conquerors
             return Fail($"battle grid is {battle.Columns}x{battle.Lanes}, solver knows up to {GridRows}x{GridCols}");
         if (enemy.Concat(placed).Any(s => s.Row >= battle.Columns || s.Col >= battle.Lanes))
             return Fail("a squad sits outside the battle grid");
-        if (Reader.Camera == null)
+        if (Reader.Camera == null && !Reader.Manual.Active)
             return Fail("battle camera not found");
 
         Zone? blocked = battle.CatapultCell is { } cell && cell.X >= 0 && cell.X < GridRows && cell.Y >= 0 && cell.Y < battle.Lanes ? new Zone(cell.X, cell.Y) : null;
@@ -689,6 +689,17 @@ public partial class Conquerors
 
     private void DrawField(BattleState state, Solution solution)
     {
+        if (Reader.Manual.Active)
+        {
+            float h=Math.Clamp(Host.Screen.Y*Settings.NumberSize.Value/2200f,20f,72f);
+            foreach(var item in solution.Items)
+            {
+                if(!Reader.Manual.Get(item.Zone,out var point)) continue;
+                bool correct=state.Placed.Any(x=>x.Row==item.Zone.Row && x.Col==item.Zone.Col && SameTroopAndCount(x,item.Squad));
+                DrawBadge(item.Squad.Slot,point-BadgeSize(h)/2,h,correct?Settings.CorrectColor.Value:Settings.NumberColor.Value,BadgeBoxAlpha);
+            }
+            return;
+        }
         if (Reader.Camera is not { } camera)
             return;
         var half = Vector2.UnitX * (state.Battle.CellSize.X * Settings.NumberSize.Value / 200f / Host.GridScale);

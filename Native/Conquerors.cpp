@@ -46,6 +46,7 @@ static Dispatch load(const std::filesystem::path& dir) {
 }
 
 // Private synchronous ABI. Buffers belong to the managed caller for this call only.
+static thread_local bool currentManaged=false;
 static int64_t call(const Context* c,int op,int64_t a,int64_t b,float* f,const char* s) noexcept {
     try {
         switch(op) {
@@ -78,6 +79,7 @@ static int64_t call(const Context* c,int op,int64_t a,int64_t b,float* f,const c
         case 25: return c->Ui.HasFindElements();
         case 26: { // Copy only the entity positions used for board calibration.
             Deployment::Markers markers;
+            if(b>=17 && f[0]>=.09f && f[0]<=.095f) markers.gridPerWorld=f[0];
             using Clock=std::chrono::steady_clock;
             auto deadline=Clock::now()+std::chrono::milliseconds(12);
             c->Entities.Enumerate([&](const Entity& e) {
@@ -85,8 +87,11 @@ static int64_t call(const Context* c,int op,int64_t a,int64_t b,float* f,const c
                 markers.visit(e);
                 return true;
             });
+            markers.resolvePositioned(c->Components,c->Memory);
+            markers.resolveRender(c->Components);
             return markers.copy(f,b,c->Overlay.HasEntityScanFlags());}
         case 27: Deployment::Subscribe(c->Overlay,a!=0); return 1;
+        case 28: currentManaged=a==203; return 203;
         case 23: {auto children=c->Ui.GetChildren(a);
             if(children.size()>(size_t)b) return -1;
             if(!children.empty()) memcpy(f,children.data(),children.size()*sizeof(uintptr_t));
@@ -133,8 +138,10 @@ public:
     void DrawUI() override {if(enabled && ctx()->ImGuiContext) send(1);}
     void DrawSettings() override {
         if(!ctx()->ImGuiContext) return;
+        currentManaged=false;
         send(2);
         if(!error.empty()) ImGui::TextWrapped("%s",error.c_str());
+        else if(!currentManaged) ImGui::TextWrapped("Managed version mismatch. Fully exit and restart POEFixer.");
     }
     void SaveSettings() override {if(instance) send(3);}
     void OnDisable() override {enabled=false; if(instance) send(4);}
@@ -145,7 +152,7 @@ extern "C" PLUGIN_API void DestroyPlugin(Plugin* p) {delete p;}
 POEFIXER_PLUGIN_INFO(
     "cons3",
     "Conquerors",
-    "0.2.2",
+    "0.2.3",
     "syrairc (original)",
     "Army selection and battlefield placement. Experimental PoE 2 1.0 data adapter.")
 

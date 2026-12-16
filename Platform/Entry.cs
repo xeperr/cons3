@@ -44,10 +44,16 @@ public partial class Conquerors
             Reader.Capture();
             Host.CheckTime();
             Reader.Measure("tick");
+            if(Reader.Manual.Active && _automation==null)
+            {
+                if(Host.Foreground && Input.GetKeyState(System.Windows.Forms.Keys.Back)) Reader.Manual.Start();
+                Reader.Manual.Poll(Ui.ConquerorsBattleWindow);
+            }
             Tick();
             Host.CheckTime();
             Reader.Measure("render");
             Render();
+            Reader.Manual.Draw(Graphics);
             Host.CheckTime();
             Reader.Measure("diagnostics");
             diagnostics.Frame(Reader.Status+(_preplan?.Split is {} split?$" | split {split.Value}/{split.Max}":""));
@@ -126,8 +132,22 @@ public partial class Conquerors
                 DrawFrame();
                 break;
             case 2:
+                Host.Invoke(28,203);
                 Host.Invoke(45,text:Reader.Status);
-                Host.Invoke(45,text:$"Overlay {lastMs:F1} ms | peak {peakMs:F1} ms ({peakPhase}) | timeouts {timeouts}");
+                Host.Invoke(45,text:$"Managed 0.2.3 | Overlay {lastMs:F1} ms | peak {peakMs:F1} ms ({peakPhase}) | timeouts {timeouts}");
+                if(Settings.Enable && Reader.Manual.Available && _automation==null)
+                {
+                    if(Host.Invoke(44,text:"Mark cells manually (F7)")==1)
+                    {
+                        Reader.Manual.Start();
+                        retryAt=0;
+                    }
+                    if(Reader.Manual.Active && Host.Invoke(44,text:"Return to automatic grid")==1)
+                    {
+                        Reader.Manual.Clear();
+                        retryAt=0;
+                    }
+                }
                 diagnostics.Draw();
                 Settings.Draw();
                 break;

@@ -13,6 +13,7 @@ internal sealed unsafe partial class PoeReader
     private (Vector2 Our,Vector2? Their)? marker;
     private long markerBattle;
     private string markerStatus;
+    internal readonly ScreenGrid Manual=new();
 
     private ConquerorsPlacement[] Placements(StdVector vector,StdVector types,int lanes,bool own)
     {
@@ -71,15 +72,26 @@ internal sealed unsafe partial class PoeReader
             throw new InvalidDataException("Cannot verify battlefield geometry");
         if(matches.Length==1 && size!=matches[0]) throw new InvalidDataException("Battlefield geometry mismatch");
 
+        Manual.Bind(p,setup,lanes,new(size.Depth,size.Width),Host.Screen);
+        if(Manual.Active)
+        {
+            Markers(false);
+            if(Ptr(server+0x28C0)!=p) throw new InvalidDataException("Battle changed");
+            return new(p,columns,lanes,blocked,new(size.Depth,size.Width),null,placed,enemy);
+        }
         if(marker==null || markerBattle!=p)
         {
             marker=null;
-            Span<float> m=stackalloc float[10];
+            Span<float> m=stackalloc float[18];
             m.Clear();
+            m[0]=Host.GridScale;
             long found;
             Measure("markers");
             fixed(float* buffer=m) found=Host.Invoke(26,b:m.Length,data:buffer);
-            markerStatus=$"wide {m[9]} | entities {m[4]} | paths {m[5]} | sleeping {m[6]} | player {m[7]} valid {m[8]}";
+            string source=m[16] switch {1=>"Grid",2=>"World",3=>"Render",4=>"Positioned",_=>"none"};
+            string component=m[17] switch {1=>"owner mismatch",2=>"read failed",3=>"coordinates disagree",4=>"verified",_=>"not read"};
+            markerStatus=$"source {source} | Positioned {component} | SDK grid ({m[10]:0.##}, {m[11]:0.##}) | world ({m[12]:0.##}, {m[13]:0.##}) | render ({m[14]:0.##}, {m[15]:0.##})"+
+                $" | wide {m[9]} | entities {m[4]} | paths {m[5]} | sleeping {m[6]} | player {m[7]} valid {m[8]}";
             if(found is not (1 or 2) || !float.IsFinite(m[0]+m[1]) || m[0]<=0 || m[1]<=0)
             {
                 string problem=found switch {
