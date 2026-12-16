@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <chrono>
 #include <filesystem>
 #include <string>
 #include <stdexcept>
@@ -77,7 +78,10 @@ static int64_t call(const Context* c,int op,int64_t a,int64_t b,float* f,const c
         case 25: return c->Ui.HasFindElements();
         case 26: { // Copy only the entity positions used for board calibration.
             Deployment::Markers markers;
+            using Clock=std::chrono::steady_clock;
+            auto deadline=Clock::now()+std::chrono::milliseconds(12);
             c->Entities.Enumerate([&](const Entity& e) {
+                if(Clock::now()>=deadline) { markers.interrupted=true; return false; }
                 markers.visit(e);
                 return true;
             });
@@ -141,7 +145,7 @@ extern "C" PLUGIN_API void DestroyPlugin(Plugin* p) {delete p;}
 POEFIXER_PLUGIN_INFO(
     "cons3",
     "Conquerors",
-    "0.2.1",
+    "0.2.2",
     "syrairc (original)",
     "Army selection and battlefield placement. Experimental PoE 2 1.0 data adapter.")
 

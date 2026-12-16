@@ -60,6 +60,9 @@ static void checkMarkers() {
     e.GridPositionX=300;
     scan.visit(e); scan.visit(e);
     check(scan.copy(result,10,true)>0 && result[0]==300 && result[1]==600 && result[6]==5,"sleeping duplicates");
+    scan.interrupted=true;
+    check(scan.copy(result,10,true)==-3,"partial scan cannot authorize placement");
+    scan.interrupted=false;
     e.GridPositionX=320;
     scan.visit(e);
     check(scan.copy(result,10,true)==-2,"ambiguous position rejected");
@@ -80,7 +83,7 @@ int wmain(int argc,wchar_t** argv) {
     auto bind=(decltype(&::PluginSDK_BindImGui))GetProcAddress(dll,"PluginSDK_BindImGui");
     check(info && create && destroy && attach && bind,"exports");
     check(info()->sdk_version==PLUGIN_SDK_VERSION && info()->imgui_version_num==IMGUI_VERSION_NUM &&
-        std::string(info()->id)=="cons3" && std::string(info()->version)=="0.2.1","metadata");
+        std::string(info()->id)=="cons3" && std::string(info()->version)=="0.2.2","metadata");
     HostAbi host{};
     host.version=PLUGIN_SDK_VERSION;host.size_bytes=sizeof(host);
     host.ui.get_game_ui_root=[]()->uintptr_t{return 0x10000;};

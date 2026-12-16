@@ -59,6 +59,13 @@ internal sealed unsafe partial class PoeReader
         nextSearch=now+500;
         long preferred=Child(root,119);
         if(battle==0 && !Visible(preferred)) return false;
+        long start=Child(preferred,1);
+        if(Pointer(start) && Has(start,"StartBattleButtonBg.dds") && Visible(preferred) && Visible(start))
+        {
+            setup=preferred;
+            button=start;
+            return true;
+        }
         var candidates=battle==0 ? new[]{At(preferred)} : At(root).Children.OrderByDescending(w=>w.Address==preferred).ToArray();
         foreach(var w in candidates)
         {
@@ -98,16 +105,21 @@ internal sealed unsafe partial class PoeReader
     }
     private ConquerorsBattleWindow ReadSetup()
     {
-        long panel=Find(setup,p=>Has(p,"TownCompositionFrame.dds"),3);
-        long grid=Find(panel!=0?panel:setup,p=>Has(p,"CompositionBg.dds") && Slots(p).Length==8,11);
-        var cells=Slots(grid);
+        // Validate the keyboard layout before falling back to a tree search.
+        long panel=Child(setup,5);
+        if(!Has(panel,"TownCompositionFrame.dds")) panel=Find(setup,p=>Has(p,"TownCompositionFrame.dds"),3);
+        long grid=Child(panel,0);
+        var cells=Has(grid,"CompositionBg.dds")?Slots(grid):Array.Empty<long>();
+        if(cells.Length!=8)
+            cells=Slots(Find(panel!=0?panel:setup,p=>Has(p,"CompositionBg.dds") && Slots(p).Length==8,11));
         if(cells.Length!=8) throw new InvalidDataException("Battle army grid unavailable");
         // The placement tick is under [5,1,0,0,0] in the recorded keyboard battle window.
-        long catapult=PathOf(setup,5,1,0);
+        long siegePanel=PathOf(setup,5,1);
+        long catapult=Child(siegePanel,0);
         return new(this,setup){
             StartBattleButton=At(button),
             Army=new(this,panel!=0?panel:grid){ManageButton=null,Troops=cells.Select(At).ToArray()},
-            Catapult=Visible(PathOf(setup,5,1)) && Pointer(Child(catapult,0))?Frame(catapult):null
+            Catapult=Visible(siegePanel) && Pointer(Child(catapult,0))?Frame(catapult):null
         };
     }
 

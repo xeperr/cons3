@@ -20,6 +20,8 @@ public partial class Conquerors
         private static long next=0x10000,root,states,table;
         private static bool markers;
         private static int markerResult=2;
+        private static int scans,requests;
+        private static bool delayRoot;
         private static float gridScale=23f/250;
         private static long totalLabel;
         private static string shown;
@@ -113,6 +115,7 @@ public partial class Conquerors
         [UnmanagedCallersOnly]
         private static long Call(nint ctx,int op,long a,long b,void* data,byte* text)
         {
+            requests++;
             var list=children.GetValueOrDefault(a);
             float* f=(float*)data;
             switch(op)
@@ -121,7 +124,9 @@ public partial class Conquerors
                 case 6:f[0]=1920;f[1]=1080;return 1;
                 case 7:f[0]=gridScale;return 1;
                 case 8:f[0]=0;return 1;
-                case 10:return root;
+                case 10:
+                    if(delayRoot) System.Threading.Thread.Sleep(28);
+                    return root;
                 case 11:return list!=null && b>=0 && b<list.Count?list[(int)b]:0;
                 case 12:return hidden.Contains(a)?0:1;
                 case 13:f[0]=30;f[1]=40;f[2]=80;f[3]=90;return 1;
@@ -137,7 +142,7 @@ public partial class Conquerors
                     if(list.Count>b) return -1;
                     for(int i=0;i<list.Count;i++) ((long*)data)[i]=list[i];
                     return list.Count;
-                case 26:f[0]=300;f[1]=600;f[2]=700;f[3]=600;return markers?markerResult:0;
+                case 26:scans++;f[0]=300;f[1]=600;f[2]=700;f[3]=600;return markers?markerResult:0;
                 case 27:markers=a!=0;return 1;
                 default:return 0;
             }
@@ -314,6 +319,7 @@ public partial class Conquerors
                 Check(result.Items.Count>0 && result.Items.All(a=>a.Zone!=s.Blocked && a.Zone.Col<m.Lanes),"legal solution");
             }
             Check(plugin.Catapult()!=null && SiegePlaced(plugin.Catapult()),"catapult tick");
+            Check(!markers && scans==3,"release wide scan after acquiring marker");
             Check(reader.Status.Contains("BattleRules ID verified"),"battle name");
             Rule(rules,"ArenaPVPRules");Reject(reader,"unrelated battle rules");Rule(rules,"ConquerorsBattleRules");
             Put(secondary,vt+8);Reject(reader,"bad camera");Put(secondary,vt);
@@ -328,7 +334,38 @@ public partial class Conquerors
             plugin.Event(1);Check(plugin._state!=null,"entry to battle");
             Put(secondary,vt+8);plugin.Event(1);
             Check(plugin._state==null && plugin._preplan==null && reader.Camera==null,"stale frame cleared");
-            Put(secondary,vt);plugin.Event(1);Check(plugin._state!=null,"recovery");
+            Put(secondary,vt);
+            plugin.Event(1);Check(plugin._state==null,"no input from stale snapshot during retry");
+            plugin.retryAt=0;plugin.Event(1);Check(plugin._state!=null,"recovery");
+            reader.Reset();
+            markerResult=0;
+            int before=scans;
+            plugin.Event(1);
+            Check(plugin._state==null && scans==before+1 && markers,"missing marker starts backoff");
+            int after=requests;
+            for(int i=0;i<120;i++) plugin.Event(1);
+            Check(scans==before+1 && requests-after==360,"only PID, area and in-game checked during backoff");
+            plugin.retryAt=0;
+            markerResult=-3;
+            plugin.Event(1);
+            Check(plugin._state==null && reader.Status.Contains("scan timed out"),"interrupted scan rejected");
+            markerResult=2;
+            plugin.retryAt=0;
+            plugin.Event(1);
+            Check(plugin._state!=null && !markers,"recover and drop full scan");
+            delayRoot=true;
+            plugin.Event(1);
+            delayRoot=false;
+            Check(plugin._state==null && plugin.timeouts>0 && Host.Deadline==0 && reader.Ui==null,"stop on slow SDK callback");
+            Check(reader.Slowest=="roots","slow stage identified");
+            plugin.retryAt=0;
+            plugin.Event(1);
+            Check(plugin._state!=null,"recover after slow callback");
+            before=scans;
+            after=requests;
+            for(int i=0;i<120;i++) plugin.Event(1);
+            Check(scans==before && plugin._state!=null && !markers,"no rescan for 120 stable frames");
+            Console.WriteLine($"120 stable frames: {requests-after} SDK calls, {scans-before} entity scans (synthetic host)");
             reader.Reset();Check(!markers,"release marker subscription");
             Put(Row(15)+24,999);Reject(reader,"DAT key mismatch");
         }

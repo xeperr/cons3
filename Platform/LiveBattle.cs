@@ -77,12 +77,13 @@ internal sealed unsafe partial class PoeReader
             Span<float> m=stackalloc float[10];
             m.Clear();
             long found;
+            Measure("markers");
             fixed(float* buffer=m) found=Host.Invoke(26,b:m.Length,data:buffer);
             markerStatus=$"wide {m[9]} | entities {m[4]} | paths {m[5]} | sleeping {m[6]} | player {m[7]} valid {m[8]}";
             if(found is not (1 or 2) || !float.IsFinite(m[0]+m[1]) || m[0]<=0 || m[1]<=0)
             {
                 string problem=found switch {
-                    -2=>"conflicting positions", -1=>"SDK error", _ when m[7]==0=>"not found",
+                    -3=>"scan timed out", -2=>"conflicting positions", -1=>"SDK error", _ when m[7]==0=>"not found",
                     _ when m[8]==0=>"invalid entity", _=>"invalid coordinates"};
                 throw new InvalidDataException($"PlacementMarkerPlayer {problem}");
             }
@@ -90,6 +91,7 @@ internal sealed unsafe partial class PoeReader
                 ?new Vector2(m[2],m[3]):null;
             marker=(new(m[0],m[1]),other);
             markerBattle=p;
+            Markers(false);
         }
         var centers=new Vector2[2,columns,lanes];
         for(int r=0;r<columns;r++)

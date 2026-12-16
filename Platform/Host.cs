@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Diagnostics;
 using System.IO;
 using System.Numerics;
 using System.Text;
@@ -13,9 +14,18 @@ internal static unsafe class Host
 {
     [ThreadStatic] internal static delegate* unmanaged<nint,int,long,long,void*,byte*,long> Call;
     [ThreadStatic] internal static nint Context;
+    // Only the synchronous overlay callback has a deadline. Cleanup, logging
+    // and subscription release must still work when a frame is cancelled.
+    [ThreadStatic] internal static long Deadline;
+    internal static void CheckTime()
+    {
+        if(Deadline!=0 && Stopwatch.GetTimestamp()>=Deadline)
+            throw new TimeoutException("Overlay read budget reached");
+    }
     internal static long Invoke(int op,long a=0,long b=0,void* data=null,string text=null)
     {
         if (Call==null || Context==0) throw new InvalidOperationException("Outside POEFixer callback");
+        if(op is >=6 and <=26) CheckTime();
         fixed (byte* s = text==null ? null : Encoding.UTF8.GetBytes(text+"\0"))
             return Call(Context,op,a,b,data,s);
     }

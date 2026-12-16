@@ -34,12 +34,12 @@ internal unsafe class Diagnostics
             int rects=0,named=0,matches=0;
             var found=new List<string>();
             float* rect=stackalloc float[4];
-            var limit=Environment.TickCount64+80;
+            long start=System.Diagnostics.Stopwatch.GetTimestamp();
             long* children=stackalloc long[1024];
             bool truncated=false;
             while(queue.TryDequeue(out var item))
             {
-                if(seen.Count>=4000 || Environment.TickCount64>limit){truncated=true;break;}
+                if(seen.Count>=4000 || System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds>=4){truncated=true;break;}
                 long address=item.Address;
                 if(address<=0 || !seen.Add(address) || Host.Invoke(12,address)!=1) continue;
                 var control=Host.Text(17,address);

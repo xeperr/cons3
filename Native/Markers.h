@@ -24,6 +24,7 @@ struct Position {
 
 struct Markers {
     Position ours, theirs;
+    bool interrupted=false;
     int total=0, paths=0, sleeping=0, players=0, validPlayers=0;
     void visit(const PluginSDK::Entity& e) {
         ++total;
@@ -52,6 +53,8 @@ struct Markers {
             f[4]=(float)total; f[5]=(float)paths; f[6]=(float)sleeping;
             f[7]=(float)players; f[8]=(float)validPlayers; f[9]=wide?1.f:0.f;
         }
+        // Never trust a partial enumeration: a conflicting marker could follow.
+        if (interrupted) return -3;
         if (ours.ambiguous) return -2;
         if (!ours.found) return 0;
         f[0]=ours.x; f[1]=ours.y;

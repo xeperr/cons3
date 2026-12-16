@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Numerics;
 using System.Linq;
+using System.Diagnostics;
 using System.Collections.Generic;
 using static Conquerors.ConquerorsOffsets;
 using static Conquerors.LiveMemory;
@@ -18,6 +19,20 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
     private readonly Dictionary<long,ConquerorsConfirmationWindow> splits=new();
     private string armySource;
     internal string Status {get; private set;}="Waiting for game";
+    internal string Phase {get; private set;}="idle";
+    internal string Slowest {get; private set;}="idle";
+    private long phaseStart,slowestTicks;
+    internal void Measure(string next)
+    {
+        long now=Stopwatch.GetTimestamp();
+        if(phaseStart!=0 && now-phaseStart>slowestTicks)
+        {
+            Slowest=Phase;
+            slowestTicks=now-phaseStart;
+        }
+        phaseStart=now;
+        Phase=next;
+    }
     public ServerData ServerData {get; private set;}
     public ConquerorsBattleCamera Camera {get; private set;}
     public TroopTable ConquerorsTroopTypes=>data.Troops;
@@ -120,13 +135,16 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
         ResetFrame();
         try
         {
+            slowestTicks=phaseStart=0;
+            Measure("roots");
             Roots();
             long battle=server==0?0:Ptr(server+0x28C0);
-            bool onMap=Visible(world);
-            bool editing=Visible(selector);
+            Measure("setup");
             bool preparing=FindSetup(battle);
+            bool onMap=!preparing && Visible(world);
+            bool editing=!preparing && Visible(selector);
             if(!preparing) marker=null;
-            Markers(preparing);
+            Markers(preparing && battle!=0 && (marker==null || markerBattle!=battle));
             if(!preparing && !onMap && !editing)
             {
                 Ui=new(this,root){WorldMap=null,ConquerorsArmyWindow=null,ConquerorsBattleWindow=null};
@@ -135,12 +153,14 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
                 return;
             }
 
+            Measure("panels");
             var armyWindow=editing?ReadArmyWindow():null;
             var worldMap=onMap?ReadMap():null;
             var battleWindow=preparing?ReadSetup():null;
             Ui=new(this,root){WorldMap=worldMap,ConquerorsArmyWindow=armyWindow,ConquerorsBattleWindow=battleWindow};
 
             var slots=battleWindow?.Army?.Troops??armyWindow?.ArmyTroops??worldMap?.Conquerors?.Army?.Troops;
+            Measure("cards");
             var visibleArmy=ReadSlots(slots);
             ConquerorsBattle field=null;
             bool namedBattle=false;
@@ -150,7 +170,9 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
                 string rule=RuleName(battle);
                 namedBattle=rule=="ConquerorsBattleRules";
                 if(rule.Length!=0 && !namedBattle) throw new InvalidDataException("Unexpected battle ruleset");
+                Measure("field");
                 field=ReadField(battle);
+                Measure("camera");
                 Camera=ReadCamera();
             }
             if(field!=null && visibleArmy!=null)
@@ -163,7 +185,9 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
                     visibleArmy[e.ArmySlot]=new(e.Type,e.Count);
                 }
             }
+            Measure("army");
             var army=ReadManagement(visibleArmy,armyWindow);
+            Measure("capture");
             ServerData=new(army,field);
             Status=$"{armySource} | army {army.Army.Count(x=>x!=null)}/8 | reserve {army.Reserves.Count} | live DAT {data.LiveCount}"+
                 (field==null ? $" | enemy cards {worldMap?.Conquerors?.AttackMissionWindow?.EnemyTroops?.Count(x=>x is {IsEmpty:false})??0}" :

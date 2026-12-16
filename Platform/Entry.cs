@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Diagnostics;
 
 namespace Conquerors;
 
@@ -16,6 +17,67 @@ public partial class Conquerors
     private readonly string config;
     private (long Pid,long Area,bool Active)? previous;
     private readonly Diagnostics diagnostics=new();
+    private long retryAt;
+    private double lastMs,peakMs;
+    private string peakPhase="idle";
+    private int timeouts;
+
+    private void ClearPerformance()
+    {
+        retryAt=0;
+        lastMs=peakMs=0;
+        peakPhase="idle";
+        timeouts=0;
+    }
+
+    private unsafe void DrawFrame()
+    {
+        if(Environment.TickCount64<retryAt)
+        {
+            diagnostics.Frame(Reader.Status);
+            return;
+        }
+        long start=Stopwatch.GetTimestamp();
+        Host.Deadline=start+Stopwatch.Frequency*24/1000;
+        try
+        {
+            Reader.Capture();
+            Host.CheckTime();
+            Reader.Measure("tick");
+            Tick();
+            Host.CheckTime();
+            Reader.Measure("render");
+            Render();
+            Host.CheckTime();
+            Reader.Measure("diagnostics");
+            diagnostics.Frame(Reader.Status+(_preplan?.Split is {} split?$" | split {split.Value}/{split.Max}":""));
+        }
+        catch(Exception e)
+        {
+            Host.Deadline=0;
+            bool markerRetry=Reader.Phase=="markers";
+            Reader.Measure("error handling");
+            _state=null;
+            _preplan=null;
+            ReleaseAutomation("data unavailable");
+            if(e is TimeoutException) timeouts++;
+            // No state or input is replayed during a retry interval.
+            retryAt=Environment.TickCount64+(markerRetry?750:e is TimeoutException?250:100);
+            Fail(e.Message);
+            diagnostics.Frame(Reader.Status);
+        }
+        finally
+        {
+            Host.Deadline=0;
+            Reader.Measure("idle");
+            lastMs=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            if(lastMs>peakMs)
+            {
+                peakMs=lastMs;
+                peakPhase=Reader.Slowest;
+            }
+        }
+    }
 
     internal Conquerors(string directory,PoeReader reader)
     {
@@ -58,24 +120,14 @@ public partial class Conquerors
                     _siegesFrom=null;
                     AreaChange();
                     previous=state;
+                    ClearPerformance();
                 }
                 if(!state.Item3){diagnostics.Frame();return;}
-                try {Reader.Capture();}
-                catch(Exception e)
-                {
-                    _state=null;
-                    _preplan=null;
-                    ReleaseAutomation("data unavailable");
-                    Fail(e.Message);
-                    diagnostics.Frame(Reader.Status);
-                    return;
-                }
-                Tick();
-                Render();
-                diagnostics.Frame(Reader.Status+(_preplan?.Split is {} split?$" | split {split.Value}/{split.Max}":""));
+                DrawFrame();
                 break;
             case 2:
                 Host.Invoke(45,text:Reader.Status);
+                Host.Invoke(45,text:$"Overlay {lastMs:F1} ms | peak {peakMs:F1} ms ({peakPhase}) | timeouts {timeouts}");
                 diagnostics.Draw();
                 Settings.Draw();
                 break;
