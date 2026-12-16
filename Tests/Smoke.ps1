@@ -4,7 +4,7 @@ $Sdk=(Resolve-Path $Sdk).Path
 $Build=(Resolve-Path $Build).Path
 $temporary=Join-Path $Build ("smoke-"+[guid]::NewGuid().ToString("N"))
 New-Item $temporary -ItemType Directory|Out-Null
-Copy-Item "$Build\Plugins\Conquerors\*.dll","$Build\Plugins\Conquerors\*.json" $temporary
+Copy-Item "$Build\Plugins\cons3\*.dll","$Build\Plugins\cons3\*.json" $temporary
 Push-Location "$Build\native"
 try {
   $objects=Get-ChildItem imgui*.obj | ForEach-Object FullName

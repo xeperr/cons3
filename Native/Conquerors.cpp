@@ -143,7 +143,7 @@ public:
 extern "C" PLUGIN_API Plugin* CreatePlugin() {return new ConquerorsPlugin();}
 extern "C" PLUGIN_API void DestroyPlugin(Plugin* p) {delete p;}
 POEFIXER_PLUGIN_INFO(
-    "Conquerors",
+    "cons3",
     "Conquerors",
     "0.2.0",
     "syrairc (original)",

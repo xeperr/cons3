@@ -4,16 +4,20 @@
 
 **Предел проверки** — DLL испытана в отдельном тестовом хосте. Запуск в POEFixer v408 и Path of Exile 2 не проверен. Сначала сверьте подсказки с игрой, оставив клавишу автоматизации неназначенной. Плагин может двигать курсор и отправлять нажатия после назначения и использования клавиши.
 
-[Скачать сборку для Windows x64](https://github.com/xeperr/cons3/raw/refs/heads/main/dist/Conquerors-POEFixer-0.2.0-x64.zip) · [Исходный код](https://github.com/xeperr/cons3/archive/refs/heads/main.zip)
 
-SHA-256 архива сборки `95ff28395c4ffa3f5185b198395ff8945489499b281b4876a381d395d69e94f5`
+## Установка через POEFixer
 
-## Установка
+В меню **Plugins → Plugin Manager → Add from GitHub** вставьте ссылку
 
-1. Требуются Windows x64, Microsoft .NET 10 Desktop Runtime x64 и библиотеки Visual C++ v143 x64. Хосту нужен совместимый SDK v6 и ImGui 19300.
-2. Закройте POEFixer. Если уже есть папка `Plugins\Conquerors`, сохраните её копию. Распакуйте архив x64 в каталог POEFixer с сохранением структуры папок.
-3. Проверьте путь `Plugins\Conquerors\Conquerors.dll`. Рядом должны лежать `Conquerors.Managed.dll`, `nethost.dll`, `Conquerors.Managed.deps.json` и `Conquerors.Managed.runtimeconfig.json`.
-4. Включите Conquerors в разделе Plugins. Настройки сохраняются в `Plugins\Conquerors\config\settings.json`. Сообщение `POEFixer reader initialized` подтверждает инициализацию .NET. Доступ к данным конкретного боя виден в строке состояния.
+```text
+https://github.com/xeperr/cons3
+```
+
+[Последний релиз](https://github.com/xeperr/cons3/releases/latest) · [Скачать cons3.zip](https://github.com/xeperr/cons3/releases/latest/download/cons3.zip)
+
+Требуются Windows x64, Microsoft .NET 10 Desktop Runtime x64 и библиотеки Visual C++ v143 x64. Формат пакета рассчитан на SDK v6 и ImGui 19300.
+
+Для ручной установки закройте POEFixer и распакуйте cons3.zip в его каталог. Проверьте путь `Plugins\cons3\cons3.dll`. Сохраните все соседние файлы .NET. В интерфейсе отображается Conquerors. Настройки находятся в `Plugins\cons3\config\settings.json`. Если уже установили старую сборку в Plugins/Conquerors, отключите её до включения cons3.
 
 ## Первая проверка в игре
 
@@ -39,6 +43,6 @@ git -C ..\Conquerors-upstream checkout 2d937cc6c00817480222614994cda547d390e7bf
 .\Tests\Compare.ps1 -Original ..\Conquerors-upstream -Scratch ..\Conquerors-check
 ```
 
-Используйте пустой каталог Scratch. Файлы установки появятся в `build\Plugins\Conquerors`. Обычная сборка csproj создаёт только управляемую часть. Smoke работает с отдельной копией DLL. Compare компилирует извлечённые из оригинала вычислительные методы с общими моделями данных и проверяет чтение на имитации ответов API.
+Используйте пустой каталог Scratch. Файлы установки появятся в `build\Plugins\cons3`. Обычная сборка csproj создаёт только управляемую часть. Smoke работает с отдельной копией DLL. Compare компилирует извлечённые из оригинала вычислительные методы с общими моделями данных и проверяет чтение на имитации ответов API.
 
 Подробности реализации, ссылки на исходные данные и границы проверки приведены в [COMPATIBILITY.md](COMPATIBILITY.md).

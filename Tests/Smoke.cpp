@@ -32,7 +32,7 @@ static void check(bool ok,const char* message) {
 int wmain(int argc,wchar_t** argv) {
     check(argc==2,"pass isolated Plugins/Conquerors path");
     auto dir=fs::absolute(argv[1]);
-    auto dll=LoadLibraryW((dir/L"Conquerors.dll").c_str());
+    auto dll=LoadLibraryW((dir/L"cons3.dll").c_str());
     check(dll,"LoadLibrary");
     auto info=(PluginGetInfoFunc)GetProcAddress(dll,"PluginSDK_GetInfo");
     auto create=(Plugin*(*)())GetProcAddress(dll,"CreatePlugin");
@@ -41,7 +41,7 @@ int wmain(int argc,wchar_t** argv) {
     auto bind=(decltype(&::PluginSDK_BindImGui))GetProcAddress(dll,"PluginSDK_BindImGui");
     check(info && create && destroy && attach && bind,"exports");
     check(info()->sdk_version==PLUGIN_SDK_VERSION && info()->imgui_version_num==IMGUI_VERSION_NUM &&
-        std::string(info()->id)=="Conquerors","metadata");
+        std::string(info()->id)=="cons3" && std::string(info()->version)=="0.2.0","metadata");
     HostAbi host{};
     host.version=PLUGIN_SDK_VERSION;host.size_bytes=sizeof(host);
     host.ui.get_game_ui_root=[]()->uintptr_t{return 0x10000;};
