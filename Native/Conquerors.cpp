@@ -8,6 +8,7 @@
 #include <coreclr_delegates.h>
 #include "imgui/imgui.h"
 #include "plugin_sdk/PluginSDK.h"
+#include "Markers.h"
 
 using namespace PluginSDK;
 using Fn = int64_t (*)(const Context*,int,int64_t,int64_t,float*,const char*);
@@ -75,18 +76,13 @@ static int64_t call(const Context* c,int op,int64_t a,int64_t b,float* f,const c
         case 24: return c->Ui.HasControlNames();
         case 25: return c->Ui.HasFindElements();
         case 26: { // Copy only the entity positions used for board calibration.
-            int ours=0, theirs=0;
+            Deployment::Markers markers;
             c->Entities.Enumerate([&](const Entity& e) {
-                if (!e.IsValid) return true;
-                if (e.Path==L"Metadata/MiscellaneousObjects/Conquerors/PlacementMarkerPlayer") {
-                    ++ours; f[0]=e.GridPositionX; f[1]=e.GridPositionY;
-                } else if (e.Path.starts_with(L"Metadata/MiscellaneousObjects/Conquerors/PlacementMarker")) {
-                    ++theirs; f[2]=e.GridPositionX; f[3]=e.GridPositionY;
-                }
+                markers.visit(e);
                 return true;
             });
-            return ours==1 ? (theirs==1?2:1) : 0;}
-        case 27: c->Overlay.SetIncludeSleepingEntities(a!=0); return 1;
+            return markers.copy(f,b,c->Overlay.HasEntityScanFlags());}
+        case 27: Deployment::Subscribe(c->Overlay,a!=0); return 1;
         case 23: {auto children=c->Ui.GetChildren(a);
             if(children.size()>(size_t)b) return -1;
             if(!children.empty()) memcpy(f,children.data(),children.size()*sizeof(uintptr_t));
@@ -145,7 +141,7 @@ extern "C" PLUGIN_API void DestroyPlugin(Plugin* p) {delete p;}
 POEFIXER_PLUGIN_INFO(
     "cons3",
     "Conquerors",
-    "0.2.0",
+    "0.2.1",
     "syrairc (original)",
     "Army selection and battlefield placement. Experimental PoE 2 1.0 data adapter.")
 

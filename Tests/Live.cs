@@ -19,6 +19,8 @@ public partial class Conquerors
         private static readonly HashSet<long> hidden=new();
         private static long next=0x10000,root,states,table;
         private static bool markers;
+        private static int markerResult=2;
+        private static float gridScale=23f/250;
         private static long totalLabel;
         private static string shown;
         private static int checks;
@@ -117,7 +119,7 @@ public partial class Conquerors
             {
                 case 0:case 1:case 2:case 3:case 5:case 9:return 1;
                 case 6:f[0]=1920;f[1]=1080;return 1;
-                case 7:f[0]=23f/250;return 1;
+                case 7:f[0]=gridScale;return 1;
                 case 8:f[0]=0;return 1;
                 case 10:return root;
                 case 11:return list!=null && b>=0 && b<list.Count?list[(int)b]:0;
@@ -135,7 +137,7 @@ public partial class Conquerors
                     if(list.Count>b) return -1;
                     for(int i=0;i<list.Count;i++) ((long*)data)[i]=list[i];
                     return list.Count;
-                case 26:f[0]=300;f[1]=600;f[2]=700;f[3]=600;return markers?2:0;
+                case 26:f[0]=300;f[1]=600;f[2]=700;f[3]=600;return markers?markerResult:0;
                 case 27:markers=a!=0;return 1;
                 default:return 0;
             }
@@ -270,6 +272,9 @@ public partial class Conquerors
             var matrix=Matrix4x4.CreateScale(.00005f);
             Put(secondary+0xf0,matrix);
             long enemy=0;
+            Check(Math.Abs(Host.GridScale-0.092f)<1e-6f,"legacy scale");
+            gridScale=10.8696f;
+            Check(Math.Abs(Host.GridScale-0.092f)<1e-6f,"v409 scale");
             foreach(int index in new[]{0,3,4,11})
             {
                 var m=Balance.Maps[index];
@@ -285,6 +290,16 @@ public partial class Conquerors
                     Put(pos,(byte)e.Row);Put(pos+1,(byte)e.Lane);
                     Put(pos+8,types+104*e.Type);Put(pos+16,e.Count);
                 }
+                if(index==0)
+                {
+                    markerResult=0;
+                    Reject(reader,"delayed marker");
+                    Check(markers && reader.Status.Contains("not found"),"still subscribed");
+                    markerResult=-2;
+                    Reject(reader,"conflicting positions");
+                    Check(reader.Status.Contains("conflicting"),"ambiguity diagnostic");
+                    markerResult=2;
+                }
                 reader.Capture();
                 var b=reader.ServerData.ConquerorsBattle;
                 Check(plugin.TryReadState(b,reader.ServerData.Conquerors,out var s),"state");
@@ -293,6 +308,8 @@ public partial class Conquerors
                 Check(b.CellCenter(false,1,0).X==300-m.Depth/2f && b.CellCenter(true,1,0).X==700+m.Depth/2f,"markers");
                 Check((s.Blocked==new Zone(0,1))==m.Fortified,"siege cell");
                 Check(reader.Camera.Project(new(10000,0,0))==new Vector2(1440,540),"secondary camera");
+                var projected=reader.Camera.Project(new Vector3(new Vector2(300,600)/Host.GridScale,0));
+                Check(Vector2.Distance(projected,new Vector2(1116.52f,363.91f))<.02f,"v409 projected marker");
                 var result=Solve(s,false,false);
                 Check(result.Items.Count>0 && result.Items.All(a=>a.Zone!=s.Blocked && a.Zone.Col<m.Lanes),"legal solution");
             }
@@ -300,6 +317,7 @@ public partial class Conquerors
             Check(reader.Status.Contains("BattleRules ID verified"),"battle name");
             Rule(rules,"ArenaPVPRules");Reject(reader,"unrelated battle rules");Rule(rules,"ConquerorsBattleRules");
             Put(secondary,vt+8);Reject(reader,"bad camera");Put(secondary,vt);
+            gridScale=0;Reject(reader,"invalid grid conversion");gridScale=23f/250;
             Put(enemy+1,(byte)4);Reject(reader,"bad lane");Put(enemy+1,(byte)0);
             Put(enemy+8,types+1);Reject(reader,"unaligned type");
             Put(enemy+8,types+104*Balance.Maps[11].Enemies[0].Type);

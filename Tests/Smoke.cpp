@@ -6,6 +6,7 @@
 #include <iostream>
 #include "imgui/imgui.h"
 #include "plugin_sdk/PluginSDK.h"
+#include "../Native/Markers.h"
 using namespace PluginSDK;
 namespace fs=std::filesystem;
 static bool ready=false,failed=false;
@@ -29,7 +30,45 @@ static int32_t simulatedRead(uintptr_t address,void* buffer,size_t size) {
 static void check(bool ok,const char* message) {
     if(!ok){std::cerr<<message<<": "<<GetLastError()<<"\n"; exit(1);}
 }
+static void checkMarkers() {
+    static int legacy=0;
+    static uint32_t flags=0;
+    HostAbi host{};
+    host.size_bytes=sizeof(host);
+    host.overlay.set_include_sleeping_entities=[](void*,int32_t on){legacy=on;};
+    host.set_entity_scan_flags=[](void*,uint32_t value){flags=value;};
+    OverlayService overlay;
+    overlay.Init(&host.overlay,&host,nullptr);
+    Deployment::Subscribe(overlay,true);
+    check(legacy && flags==EntityScan::IncludeSleeping,"both entity subscriptions");
+    Deployment::Markers scan;
+    Entity e{};
+    e.Path=L"Metadata/MiscellaneousObjects/Conquerors/PlacementMarkerPlayer";
+    e.IsSleeping=true;
+    e.GridPositionX=300; e.GridPositionY=600;
+    float result[10]{};
+    scan.visit(e);
+    check(scan.copy(result,10,true)==0 && result[7]==1 && result[8]==0,"invalid entity");
+    e.IsValid=true;
+    e.Path+=L"Extra";
+    scan.visit(e);
+    check(scan.copy(result,10,true)==0,"do not accept a prefix");
+    e.Path=L"metadata\\MiscellaneousObjects\\Conquerors\\PlacementMarkerPlayer";
+    e.GridPositionX=0;
+    scan.visit(e);
+    check(scan.copy(result,10,true)==0,"zero position");
+    e.GridPositionX=300;
+    scan.visit(e); scan.visit(e);
+    check(scan.copy(result,10,true)>0 && result[0]==300 && result[1]==600 && result[6]==5,"sleeping duplicates");
+    e.GridPositionX=320;
+    scan.visit(e);
+    check(scan.copy(result,10,true)==-2,"ambiguous position rejected");
+    Deployment::Subscribe(overlay,false);
+    check(!legacy && !flags,"release scan");
+    std::cout<<"PASS: native marker selection / SDK scan flags\n";
+}
 int wmain(int argc,wchar_t** argv) {
+    checkMarkers();
     check(argc==2,"pass isolated Plugins/Conquerors path");
     auto dir=fs::absolute(argv[1]);
     auto dll=LoadLibraryW((dir/L"cons3.dll").c_str());
@@ -41,7 +80,7 @@ int wmain(int argc,wchar_t** argv) {
     auto bind=(decltype(&::PluginSDK_BindImGui))GetProcAddress(dll,"PluginSDK_BindImGui");
     check(info && create && destroy && attach && bind,"exports");
     check(info()->sdk_version==PLUGIN_SDK_VERSION && info()->imgui_version_num==IMGUI_VERSION_NUM &&
-        std::string(info()->id)=="cons3" && std::string(info()->version)=="0.2.0","metadata");
+        std::string(info()->id)=="cons3" && std::string(info()->version)=="0.2.1","metadata");
     HostAbi host{};
     host.version=PLUGIN_SDK_VERSION;host.size_bytes=sizeof(host);
     host.ui.get_game_ui_root=[]()->uintptr_t{return 0x10000;};

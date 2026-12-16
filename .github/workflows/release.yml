@@ -21,10 +21,10 @@ jobs:
       - name: Validate archive and publish latest release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: '0.2.0'
+          VERSION: '0.2.1'
         run: |
           set -euo pipefail
-          echo "4d9bb6a1f7fb86c574f099ed46c94292473eb26feb9efb983c429492432ce295  dist/cons3.zip" | sha256sum --check
+          echo "759c998c0c84d2350818da975636bfda69fbec28600db94bd7e308ae22b017b0  dist/cons3.zip" | sha256sum --check
           unzip -tq dist/cons3.zip
           for file in cons3.dll nethost.dll Conquerors.Managed.dll Conquerors.Managed.runtimeconfig.json Conquerors.Managed.deps.json; do
             unzip -Z1 dist/cons3.zip | grep -Fx "Plugins/cons3/$file"
@@ -36,6 +36,8 @@ jobs:
           gh release create "v$VERSION" dist/cons3.zip --target "$GITHUB_SHA" --latest \
             --title "Conquerors $VERSION for POEFixer (Windows x64)" \
             --notes "Установка через Plugins → Plugin Manager → Add from GitHub — https://github.com/xeperr/cons3
+
+          Обновлён поиск PlacementMarkerPlayer и исправлен масштаб сетки для POEFixer v409. При несовпадении координат маркеров плагин останавливает расстановку. Перед нажатием горячей клавиши проверьте центры клеток в режиме Debug.
 
           Нужны .NET 10 Desktop Runtime x64 и Visual C++ v143 x64. При переходе со старой ручной установки отключите Plugins/Conquerors.
 

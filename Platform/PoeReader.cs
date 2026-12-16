@@ -167,13 +167,14 @@ internal sealed unsafe partial class PoeReader : IConquerorsReader
             ServerData=new(army,field);
             Status=$"{armySource} | army {army.Army.Count(x=>x!=null)}/8 | reserve {army.Reserves.Count} | live DAT {data.LiveCount}"+
                 (field==null ? $" | enemy cards {worldMap?.Conquerors?.AttackMissionWindow?.EnemyTroops?.Count(x=>x is {IsEmpty:false})??0}" :
-                $" | {field.Columns}x{field.Lanes} | enemy {field.EnemyPlacements.Count} | placed {field.PlayerPlacements.Count} | battle camera"+
+                $" | {field.Columns}x{field.Lanes} | enemy {field.EnemyPlacements.Count} | placed {field.PlayerPlacements.Count} | battle camera | {markerStatus}"+
                 (namedBattle?" | BattleRules ID verified":" | BattleRules ID unavailable"));
         }
         catch(Exception ex)
         {
             ResetFrame();
-            Status=ex.Message;
+            Status=ex.Message.StartsWith("PlacementMarkerPlayer ",StringComparison.Ordinal)
+                ? $"{ex.Message} | {markerStatus}" : ex.Message;
             throw;
         }
     }

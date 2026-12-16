@@ -24,7 +24,15 @@ internal static unsafe class Host
     internal static nint Window => (nint)Invoke(4);
     internal static Vector2 Screen { get { Vector2 v; Invoke(6,data:&v); return v; } }
     internal static float RawScale { get { float k=0; Invoke(7,data:&k); return k; } }
-    internal static float GridScale { get { float k=RawScale; return k>0 && float.IsFinite(k) ? k : throw new InvalidDataException("Invalid grid scale"); } }
+    // Callers divide by grid units per world unit. POEFixer v409 reports
+    // the reciprocal (250 / 23) despite the getter's name.
+    internal static float GridScale => NormalizeScale(RawScale);
+    internal static float NormalizeScale(float raw)
+    {
+        float gridPerWorld=raw>1 ? 1f/raw : raw;
+        return gridPerWorld is >=0.09f and <=0.095f ? gridPerWorld :
+            throw new InvalidDataException("Invalid grid scale");
+    }
     internal static float Height(Vector2 grid) { float z; Invoke(8,(int)grid.X,(int)grid.Y,&z); return z; }
     internal static string Text(int op,long address)
     {

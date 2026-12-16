@@ -11,6 +11,8 @@ namespace Conquerors;
 internal sealed unsafe partial class PoeReader
 {
     private (Vector2 Our,Vector2? Their)? marker;
+    private long markerBattle;
+    private string markerStatus;
 
     private ConquerorsPlacement[] Placements(StdVector vector,StdVector types,int lanes,bool own)
     {
@@ -69,15 +71,25 @@ internal sealed unsafe partial class PoeReader
             throw new InvalidDataException("Cannot verify battlefield geometry");
         if(matches.Length==1 && size!=matches[0]) throw new InvalidDataException("Battlefield geometry mismatch");
 
-        if(marker==null)
+        if(marker==null || markerBattle!=p)
         {
-            float* m=stackalloc float[4];
-            long found=Host.Invoke(26,data:m);
-            if(found is not (1 or 2) || !float.IsFinite(m[0]+m[1]) || (m[0]==0 && m[1]==0))
-                throw new InvalidDataException("PlacementMarkerPlayer unavailable");
+            marker=null;
+            Span<float> m=stackalloc float[10];
+            m.Clear();
+            long found;
+            fixed(float* buffer=m) found=Host.Invoke(26,b:m.Length,data:buffer);
+            markerStatus=$"wide {m[9]} | entities {m[4]} | paths {m[5]} | sleeping {m[6]} | player {m[7]} valid {m[8]}";
+            if(found is not (1 or 2) || !float.IsFinite(m[0]+m[1]) || m[0]<=0 || m[1]<=0)
+            {
+                string problem=found switch {
+                    -2=>"conflicting positions", -1=>"SDK error", _ when m[7]==0=>"not found",
+                    _ when m[8]==0=>"invalid entity", _=>"invalid coordinates"};
+                throw new InvalidDataException($"PlacementMarkerPlayer {problem}");
+            }
             Vector2? other=found==2 && float.IsFinite(m[2]+m[3]) && m[2]>m[0] && Math.Abs(m[3]-m[1])<2
                 ?new Vector2(m[2],m[3]):null;
             marker=(new(m[0],m[1]),other);
+            markerBattle=p;
         }
         var centers=new Vector2[2,columns,lanes];
         for(int r=0;r<columns;r++)
